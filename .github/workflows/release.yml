@@ -1,0 +1,82 @@
+# Builds the packages from FullCalendar's source and the patch in this repository, runs FullCalendar's tests, installs
+# the result into an empty project and scrolls it in three browsers, and only then makes the release. Started by a tag,
+# or by hand to build and try without a release.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: mod, persist-credentials: false }
+      - name: Get FullCalendar's source, v7.2.0, by commit
+        run: |
+          git init -q app
+          git -C app fetch -q --depth 1 https://github.com/fullcalendar/fullcalendar.git d61a2e1ce2cf227856ce9b1a37a4b1b60213d922
+          git -C app checkout -q FETCH_HEAD
+          test "$(git -C app rev-parse HEAD)" = d61a2e1ce2cf227856ce9b1a37a4b1b60213d922
+      - run: git -C app apply "$PWD/mod/infinite-month/patch.diff"
+      - name: Build
+        run: node --version && cd app && ../mod/build/build.sh
+      - name: FullCalendar's own tests and the tests of the mod
+        run: |
+          cd app/packages/vanilla-tests
+          ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+          ./node_modules/.bin/vitest run
+          cd ../react && ./node_modules/.bin/vitest run
+          cd ../vue3 && ./node_modules/.bin/vitest run
+      - name: The checks of the mod
+        run: |
+          export APEX_BUILD="$PWD/built" V=app/packages/vanilla/dist
+          mkdir -p built/fc/classic
+          cp $V/all/global.js $V/skeleton.css built/fc/
+          cp $V/themes/classic/global.js $V/themes/classic/*.css built/fc/classic/
+          for m in scroll momentum title drag limits stock; do echo "$m"; node mod/infinite-month/checks/infinite.mjs $m; done
+      - name: Pack
+        run: |
+          node mod/build/pack.mjs app dist
+          cd dist && sha256sum *.tgz *.html | tee SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.ref_type == 'tag'
+        with: { subject-path: 'dist/*.*' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: dist, path: dist }
+  try:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - name: Install the packages into an empty project
+        run: build/try.sh dist page
+      - name: Scroll them in Chromium, Firefox and WebKit, and look at every frame
+        run: |
+          cd page
+          node_modules/.bin/playwright install --with-deps chromium firefox webkit
+          node browsers.mjs .
+  release:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - run: gh release create "$TAG" dist/* --verify-tag --title "FullCalendar 7.2.0 with endless month scrolling" --notes-file build/release-notes.md
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}

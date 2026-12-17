@@ -1,0 +1,6 @@
+packages:
+  - ./scripts
+  - ./packages/*
+  - '!./packages/theme-fork'
+allowBuilds:
+  esbuild: true

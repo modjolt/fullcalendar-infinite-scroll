@@ -1,0 +1,4 @@
+import React,{StrictMode,useState} from 'react'; import {createRoot} from 'react-dom/client'; import FullCalendar from '@fullcalendar/react'; import dayGrid from '@fullcalendar/react/daygrid'; import theme from '@fullcalendar/react/themes/classic';
+import '@fullcalendar/react/skeleton.css'; import '@fullcalendar/react/themes/classic/theme.css'; import '@fullcalendar/react/themes/classic/palette.css';
+function App(){const [t,setT]=useState('');return <><p id="t">{t}</p><FullCalendar ref={r=>{if(r)window.cal=r.getApi()}} plugins={[dayGrid,theme]} initialView="dayGridInfinite" initialDate="2026-12-17" height={700} datesSet={i=>setT(i.view.title)} events={[{title:'Trip',start:'2027-01-12',end:'2027-01-16'}]}/></>}
+createRoot(document.getElementById('c')).render(<StrictMode><App/></StrictMode>)

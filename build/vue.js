@@ -1,0 +1,3 @@
+import {createApp,h,ref} from 'vue'; import FullCalendar from '@fullcalendar/vue3'; import dayGrid from '@fullcalendar/vue3/daygrid'; import theme from '@fullcalendar/vue3/themes/classic';
+import '@fullcalendar/vue3/skeleton.css'; import '@fullcalendar/vue3/themes/classic/theme.css'; import '@fullcalendar/vue3/themes/classic/palette.css';
+createApp({setup(){const t=ref('');const o={plugins:[dayGrid,theme],initialView:'dayGridInfinite',initialDate:'2026-12-17',height:700,datesSet:i=>{t.value=i.view.title},events:[{title:'Trip',start:'2027-01-12',end:'2027-01-16'}]};return()=>[h('p',{id:'t'},t.value),h(FullCalendar,{options:o,ref:r=>{if(r)window.cal=r.getApi()}})]}}).mount('#c')

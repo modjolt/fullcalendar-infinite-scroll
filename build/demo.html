@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>FullCalendar with endless month scrolling</title>
+<style>/*CSS*/</style>
+<script>/*JS*/</script>
+<style>body{margin:0;padding:18px 22px;font:15px -apple-system,sans-serif;background:#fff}</style><div id="c"></div>
+<script>
+const C={work:'#3b6fd4',home:'#2f9e77',fun:'#d9822b',trip:'#8a5cd1'};
+const E=(title,start,c,end)=>({title,start,end,color:C[c]});
+const ev=[E('Design review','2026-12-01','work'),E('Dentist','2026-12-03','home'),E('Team lunch','2026-12-08','fun'),E('Sprint','2026-12-07','work','2026-12-10'),E('School play','2026-12-11','home'),E('Budget','2026-12-15','work'),E('Concert','2026-12-18','fun'),E('Family trip','2026-12-24','trip','2026-12-29'),E('Launch','2026-12-22','work'),E('New Year','2027-01-01','fun'),
+E('Planning','2027-01-05','work','2027-01-08'),E('Ski weekend','2027-01-15','trip','2027-01-18'),E('Dentist','2027-01-20','home'),E('Offsite','2027-01-26','work','2027-01-29'),E('Dinner with Noa','2027-02-04','fun'),E('Sprint','2027-02-08','work','2027-02-11'),E('Anniversary','2027-02-14','home'),E('Conference','2027-02-23','trip','2027-02-27'),E('Taxes','2027-03-03','home'),E('Roadmap','2027-03-09','work'),E('Marathon','2027-03-14','fun'),E('Rome','2027-03-19','trip','2027-03-24'),E('Review','2027-03-30','work'),E('Spring clean','2027-04-03','home'),E('Sprint','2027-04-06','work','2027-04-09'),E('Picnic','2027-04-17','fun'),E('Board meeting','2027-04-21','work')];
+window.cal=new FullCalendar.Calendar(document.getElementById('c'),{initialView:'dayGridInfinite',initialDate:'2026-12-01',height:'calc(100vh - 36px)',editable:true,headerToolbar:{left:'title',right:'today prev,next'},events:ev});cal.render();
+</script>

@@ -1,0 +1,707 @@
+diff --git a/packages/preact/src/DateProfileGenerator.ts b/packages/preact/src/DateProfileGenerator.ts
+index b93883ced0a13a671312941c853f8528fde32456..db37156c133af85337db65f0a55f3695920e857f 100644
+--- a/packages/preact/src/DateProfileGenerator.ts
++++ b/packages/preact/src/DateProfileGenerator.ts
+@@ -23,6 +23,7 @@ import { computeVisibleDayRange } from './util/date'
+ import { CalendarApiImpl } from './api/CalendarApiImpl'
+ 
+ export interface DateProfile {
++  isInfinite?: boolean // are months before and after the current range rendered, for scrolling into?
+   currentDate: DateMarker
+   isValid: boolean
+   validRange: OpenDateRange // dates in past/present/future the user can interact with
+@@ -57,6 +58,7 @@ export interface DateProfileOptions {
+   validRangeInput?: DateRangeInput | ((this: CalendarApiImpl, nowDate: Date) => DateRangeInput)
+   visibleRangeInput?: DateRangeInput | ((this: CalendarApiImpl, nowDate: Date) => DateRangeInput)
+   fixedWeekCount?: boolean
++  infiniteScroll?: boolean
+ }
+ 
+ export type DateProfileGeneratorClass = {
+diff --git a/packages/preact/src/component-util/date-rendering.ts b/packages/preact/src/component-util/date-rendering.ts
+index 4e65e97fba22f2b4a012029a898746ae3c4b77db..ab7c80cad84a1a3387ce2fb973035b8268436c94 100644
+--- a/packages/preact/src/component-util/date-rendering.ts
++++ b/packages/preact/src/component-util/date-rendering.ts
+@@ -23,7 +23,7 @@ export function getDateMeta(
+     date: dateEnv.toDate(dateMarker),
+     dow: dateMarker.getUTCDay(),
+     isDisabled,
+-    isOther: !isDisabled && Boolean(dateProfile && !rangeContainsMarker(dateProfile.currentRange, dateMarker)),
++    isOther: !isDisabled && Boolean(dateProfile && !dateProfile.isInfinite && !rangeContainsMarker(dateProfile.currentRange, dateMarker)),
+     isToday: !isDisabled && Boolean(todayRange && rangeContainsMarker(todayRange, dateMarker)),
+     isPast: !isDisabled && Boolean(nowDate ? (dateMarker < nowDate) : todayRange ? (dateMarker < todayRange.start) : false),
+     isFuture: !isDisabled && Boolean(nowDate ? (dateMarker > nowDate) : todayRange ? (dateMarker >= todayRange.end) : false),
+diff --git a/packages/preact/src/daygrid/InfiniteScroll.ts b/packages/preact/src/daygrid/InfiniteScroll.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..a903aac550bb4ffd32bfe2d59496cda5e50ed149
+--- /dev/null
++++ b/packages/preact/src/daygrid/InfiniteScroll.ts
+@@ -0,0 +1,243 @@
++import { DateMarker } from '@full-ui/headless-calendar'
++import { DateProfile } from '../DateProfileGenerator'
++import { ViewContext } from '../ViewContext'
++import classNames from '../styles.module.css'
++import { DayTableCell } from './DayTableModel'
++
++interface InfiniteScrollProps {
++  dateProfile: DateProfile
++  cellRows: DayTableCell[][]
++  eventDrag: unknown
++  eventResize: unknown
++}
++
++/*
++Scrolls through months without an end. A limited number of months is rendered. When scrolling gets to another
++month, that month becomes the current one, and then the date profile might have other months to render.
++The rows that stay keep their place on the screen.
++
++That is done without touching the scroll position, which would stop the momentum of a touch, and in Safari would
++compete with scrolling that is under way. There's empty space around the rows instead: rows that are added on top
++take it from the space above them.
++*/
++const SPACE = 1000000 // px. more than a century of months
++const IDLE_MS = 200
++
++export class InfiniteScroll {
++  private scrollerEl: HTMLElement | null
++  private anchorKey?: string // the row that has to stay where it is...
++  private anchorTop = 0 // ...at this distance from the top of the scroller
++  private spaceAbove = 0
++  private ownScrollTop?: number // set by us. its scroll event has nothing new
++  private idleTimer?: ReturnType<typeof setTimeout>
++  private scrolledToMonth?: DateMarker // requested, not rendered yet
++  private isMouseDown = false
++
++  constructor(
++    private rowsEl: HTMLElement,
++    private props: InfiniteScrollProps,
++    private context: ViewContext,
++  ) {
++    const scrollerEl = this.scrollerEl = rowsEl.closest<HTMLElement>(`.${classNames.internalScroller}`)
++
++    if (scrollerEl) {
++      scrollerEl.style.overflowAnchor = 'none' // the browser must not do the same thing too
++      scrollerEl.addEventListener('scroll', this.handleScroll, { passive: true })
++      scrollerEl.addEventListener('mousedown', this.handleMouseDown)
++      scrollerEl.ownerDocument.addEventListener('mouseup', this.handleMouseUp)
++    }
++    this.scrollToCurrentMonth()
++  }
++
++  destroy() {
++    const { scrollerEl } = this
++
++    clearTimeout(this.idleTimer)
++    if (scrollerEl) {
++      this.rowsEl.style.marginTop = ''
++      this.rowsEl.style.marginBottom = ''
++      scrollerEl.style.overflowAnchor = ''
++      scrollerEl.removeEventListener('scroll', this.handleScroll)
++      scrollerEl.removeEventListener('mousedown', this.handleMouseDown)
++      scrollerEl.ownerDocument.removeEventListener('mouseup', this.handleMouseUp)
++      this.scrollerEl = null
++    }
++  }
++
++  update(props: InfiniteScrollProps, prevProps: InfiniteScrollProps) {
++    this.props = props
++
++    if (props.dateProfile !== prevProps.dateProfile) {
++      const month = props.dateProfile.currentRange.start.valueOf()
++      const isScrolledTo = this.scrolledToMonth?.valueOf() === month
++      const isSame = prevProps.dateProfile.currentRange.start.valueOf() === month
++
++      this.scrolledToMonth = undefined
++      if (isScrolledTo || isSame) {
++        this.restore()
++      } else {
++        this.scrollToCurrentMonth()
++      }
++    } else if ((prevProps.eventDrag && !props.eventDrag) || (prevProps.eventResize && !props.eventResize)) {
++      this.updateMonth()
++    }
++  }
++
++  private scrollToCurrentMonth() {
++    const { cellRows, dateProfile } = this.props
++    const { start } = dateProfile.currentRange
++    const cells = cellRows.find((rowCells) => rowCells[rowCells.length - 1].date >= start)
++
++    this.anchorKey = cells?.[0].key
++    this.anchorTop = 0
++    this.updateSpace(this.isAtStart() ? 0 : SPACE)
++    this.scrollToAnchor()
++  }
++
++  // Keeps the anchor row where it was, after rows were added, removed or resized
++  restore = () => {
++    const diff = this.computeAnchorDiff()
++
++    if (diff) {
++      if (this.spaceAbove && this.spaceAbove >= diff) {
++        this.updateSpace(this.spaceAbove - diff)
++      } else {
++        this.scrollToAnchor()
++      }
++    } else {
++      this.updateSpace(this.spaceAbove)
++    }
++    this.scheduleIdle()
++  }
++
++  private updateSpace(spaceAbove: number) {
++    const { style } = this.rowsEl
++
++    this.spaceAbove = spaceAbove
++    style.marginTop = spaceAbove + 'px'
++    style.marginBottom = (this.isAtEnd() ? 0 : SPACE) + 'px'
++  }
++
++  private scrollToAnchor() {
++    const diff = this.computeAnchorDiff()
++
++    if (diff) {
++      this.scrollerEl!.scrollTop += diff
++      this.ownScrollTop = this.scrollerEl!.scrollTop
++    }
++  }
++
++  private computeAnchorDiff(): number {
++    const row = this.props.cellRows.findIndex((cells) => cells[0].key === this.anchorKey)
++    const rowEl = this.rowsEl.children[row]
++    const diff = this.scrollerEl && rowEl ? this.computeTop(rowEl) - this.anchorTop : 0
++
++    return Math.abs(diff) >= 0.5 ? diff : 0
++  }
++
++  // Is there nothing to scroll to before/after the rendered rows?
++  private isAtStart(): boolean {
++    const { validRange, renderRange } = this.props.dateProfile
++    return Boolean(validRange.start && renderRange.start <= validRange.start)
++  }
++
++  private isAtEnd(): boolean {
++    const { validRange, renderRange } = this.props.dateProfile
++    return Boolean(validRange.end && renderRange.end >= validRange.end)
++  }
++
++  private handleScroll = () => {
++    const { scrollTop, clientHeight } = this.scrollerEl!
++    const isOwn = scrollTop === this.ownScrollTop
++    this.ownScrollTop = undefined
++
++    if (!isOwn) {
++      const { children } = this.rowsEl
++      const firstTop = this.computeTop(children[0])
++      const lastBottom = this.computeTop(children[children.length - 1], true)
++      const { eventDrag, eventResize } = this.props
++      const isStuck = this.isMouseDown || eventDrag || eventResize // no other rows for now
++
++      // into the empty space?
++      if (firstTop > (isStuck || this.isAtStart() ? 0 : clientHeight - 1)) {
++        this.scrollerEl!.scrollTop += firstTop
++      } else if (lastBottom < (isStuck ? clientHeight : 1)) {
++        this.scrollerEl!.scrollTop += lastBottom - clientHeight
++      }
++
++      const row = this.findRow(0)
++
++      if (row) {
++        this.anchorKey = row.cells[0].key
++        this.anchorTop = row.top
++        this.updateMonth()
++      }
++      this.scheduleIdle()
++    }
++  }
++
++  // With nothing to scroll to, the space above can go, but not while scrolling
++  private scheduleIdle() {
++    clearTimeout(this.idleTimer)
++
++    if (this.spaceAbove && this.isAtStart()) {
++      this.idleTimer = setTimeout(() => {
++        if (this.isAtStart()) {
++          this.updateSpace(0)
++          this.scrollToAnchor()
++        }
++      }, IDLE_MS)
++    }
++  }
++
++  // Makes the month that is scrolled to the current one
++  private updateMonth() {
++    const { scrollerEl, props, context } = this
++
++    // hits of a drag are computed for the rows at its start
++    if (!scrollerEl || this.isMouseDown || props.eventDrag || props.eventResize) return
++
++    // Within the third row. After going to a month, that is always a row of that month
++    const rowHeight = this.rowsEl.offsetHeight / props.cellRows.length
++    const row = this.findRow(Math.min(scrollerEl.clientHeight / 2, rowHeight * 2.5))
++
++    if (row) {
++      const month = context.dateEnv.startOfMonth(row.cells[row.cells.length - 1].date)
++      const current = this.scrolledToMonth || props.dateProfile.currentRange.start
++
++      if (month.valueOf() !== current.valueOf()) {
++        this.scrolledToMonth = month
++        context.dispatch({ type: 'CHANGE_DATE', dateMarker: month })
++      }
++    }
++  }
++
++  private findRow(y: number): { cells: DayTableCell[], top: number } | undefined {
++    const { cellRows } = this.props
++    const { children } = this.rowsEl
++
++    for (let i = 0; i < cellRows.length && i < children.length; i += 1) {
++      const top = this.computeTop(children[i])
++
++      if (top + children[i].getBoundingClientRect().height > y) {
++        return { cells: cellRows[i], top }
++      }
++    }
++  }
++
++  private computeTop(rowEl: Element, isBottom?: boolean): number {
++    const { scrollerEl } = this
++    return rowEl.getBoundingClientRect()[isBottom ? 'bottom' : 'top'] - scrollerEl!.getBoundingClientRect().top - scrollerEl!.clientTop
++  }
++
++  private handleMouseDown = () => {
++    this.isMouseDown = true
++  }
++
++  private handleMouseUp = () => {
++    if (this.isMouseDown) {
++      this.isMouseDown = false
++      setTimeout(() => this.updateMonth()) // after the drag has ended
++    }
++  }
++}
+diff --git a/packages/preact/src/daygrid/TableDateProfileGenerator.ts b/packages/preact/src/daygrid/TableDateProfileGenerator.ts
+index 80dd20f9a5ed2f298a2114322f9bb6fb23860632..e9a976a9ad2c3555378642e2cea0e591b35f47fb 100644
+--- a/packages/preact/src/daygrid/TableDateProfileGenerator.ts
++++ b/packages/preact/src/daygrid/TableDateProfileGenerator.ts
+@@ -1,19 +1,68 @@
+-import { DateProfileGenerator } from '../DateProfileGenerator'
+-import { DateRange, DateEnv, addWeeks, diffWeeks, addDays } from '@full-ui/headless-calendar'
++import { DateProfile, DateProfileGenerator } from '../DateProfileGenerator'
++import { DateRange, DateEnv, addWeeks, diffWeeks, addDays, DateMarker, OpenDateRange, createDuration } from '@full-ui/headless-calendar'
++
++/*
++With infiniteScroll, this many months are rendered before and after a block of as many months that has the
++current one. Scrolling within the block changes the current month, but not what is rendered or fetched.
++*/
++const INFINITE_BLOCK_MONTHS = 4
+ 
+ export class TableDateProfileGenerator extends DateProfileGenerator {
++  private infiniteValidRange: OpenDateRange | null = null // only while building an infinite profile
++
++  build(currentDate: DateMarker, nowDate: DateMarker, direction?, forceToValid?: boolean): DateProfile {
++    const { props } = this
++    const isInfinite = Boolean(
++      props.infiniteScroll &&
++      props.durationUnit === 'month' &&
++      props.duration?.months === 1,
++    )
++
++    this.infiniteValidRange = isInfinite ? this.buildValidRange(nowDate) : null
++    const dateProfile = super.build(currentDate, nowDate, direction, forceToValid)
++    this.infiniteValidRange = null
++
++    return isInfinite ? { ...dateProfile, isInfinite } : dateProfile
++  }
++
+   // Computes the date range that will be rendered
+   buildRenderRange(currentRange, currentRangeUnit, isRangeAllDay): DateRange {
+     let renderRange = super.buildRenderRange(currentRange, currentRangeUnit, isRangeAllDay)
+     let { props } = this
+ 
++    if (this.infiniteValidRange) {
++      renderRange = this.buildInfiniteRange(renderRange, this.infiniteValidRange)
++    }
++
+     return buildDayTableRenderRange({
+       currentRange: renderRange, // ???
+       snapToWeek: /^(year|month)$/.test(currentRangeUnit),
+-      fixedWeekCount: props.fixedWeekCount,
++      fixedWeekCount: props.fixedWeekCount && !this.infiniteValidRange,
+       dateEnv: props.dateEnv,
+     })
+   }
++
++  private buildInfiniteRange(currentRange: DateRange, validRange: OpenDateRange): DateRange {
++    const { dateEnv } = this.props
++    const monthStart = dateEnv.startOfMonth(currentRange.start)
++    const monthInBlock = (dateEnv.getYear(monthStart) * 12 + dateEnv.getMonth(monthStart)) % INFINITE_BLOCK_MONTHS
++    let start = dateEnv.add(monthStart, createDuration({ months: -monthInBlock - INFINITE_BLOCK_MONTHS }))
++    let end = dateEnv.add(start, createDuration({ months: INFINITE_BLOCK_MONTHS * 3 }))
++
++    // no scrolling to months without any valid date
++    if (validRange.start && validRange.start > start) {
++      start = dateEnv.startOfMonth(validRange.start)
++    }
++    if (validRange.end && validRange.end < end) {
++      end = dateEnv.add(dateEnv.startOfMonth(addDays(validRange.end, -1)), createDuration({ months: 1 }))
++    }
++
++    // the current month is always there, also when it is not valid
++    return {
++      start: start < currentRange.start ? start : currentRange.start,
++      end: end > currentRange.end ? end : currentRange.end,
++    }
++  }
+ }
+ 
+ export function buildDayTableRenderRange(props: {
+diff --git a/packages/preact/src/daygrid/components/DayGridCell.tsx b/packages/preact/src/daygrid/components/DayGridCell.tsx
+index 898a624428e9bb22be4cc36c9b6d9bb6054d7785..82f552c02ab3a957c9aba9e7e697000d410b7ca3 100644
+--- a/packages/preact/src/daygrid/components/DayGridCell.tsx
++++ b/packages/preact/src/daygrid/components/DayGridCell.tsx
+@@ -84,7 +84,9 @@ export class DayGridCell extends DateComponent<DayGridCellProps> {
+ 
+     // TODO: memoize this
+     const isMonthStart = props.showDayNumber &&
+-      shouldDisplayMonthStart(props.date, props.dateProfile.currentRange, dateEnv)
++      (props.dateProfile.isInfinite
++        ? dateEnv.getDay(props.date) === 1
++        : shouldDisplayMonthStart(props.date, props.dateProfile.currentRange, dateEnv))
+ 
+     const dateMeta = this.getDateMeta(
+       props.date,
+diff --git a/packages/preact/src/daygrid/components/DayGridLayout.tsx b/packages/preact/src/daygrid/components/DayGridLayout.tsx
+index 737be9932734492ec93cd4acea468cf2de5cc33d..1cec0410bf699c3c979bde61b33983e73eaa709b 100644
+--- a/packages/preact/src/daygrid/components/DayGridLayout.tsx
++++ b/packages/preact/src/daygrid/components/DayGridLayout.tsx
+@@ -156,6 +156,7 @@ export class DayGridLayout extends BaseComponent<DayGridLayoutProps> {
+ 
+   updateScrollY = () => {
+     if (this._isUnmounting) return
++    if (this.props.dateProfile.isInfinite) return // InfiniteScroll does it
+     const rowHeightMap = this.rowHeightRefMap.current
+     const scroller = this.scrollerRef.current
+ 
+diff --git a/packages/preact/src/daygrid/components/DayGridLayoutNormal.tsx b/packages/preact/src/daygrid/components/DayGridLayoutNormal.tsx
+index 8c6b904bd0965c32e5df3840f35c5d5dca6c8fa5..54b8760e383bdb6e71a659b7c55611fe90736e3a 100644
+--- a/packages/preact/src/daygrid/components/DayGridLayoutNormal.tsx
++++ b/packages/preact/src/daygrid/components/DayGridLayoutNormal.tsx
+@@ -145,6 +145,7 @@ export class DayGridLayoutNormal extends BaseComponent<DayGridLayoutNormalProps,
+         )}
+         <Scroller
+           vertical={verticalScrollbars}
++          hideScrollbars={props.dateProfile.isInfinite /* its position would say nothing */}
+           className={joinClassNames(
+             generateClassName(options.tableBodyClass, {
+               borderlessX,
+diff --git a/packages/preact/src/daygrid/components/DayGridRows.tsx b/packages/preact/src/daygrid/components/DayGridRows.tsx
+index 66802650a472e8176a003ed6a03826753cb2a76d..85564b6153369e4c25cb26a13b9583dba1a19c35 100644
+--- a/packages/preact/src/daygrid/components/DayGridRows.tsx
++++ b/packages/preact/src/daygrid/components/DayGridRows.tsx
+@@ -1,7 +1,7 @@
+ import { joinClassNames } from '../../util/html'
+ import { EventSegUiInteractionState, DateComponent } from '../../component/DateComponent'
+ import { memoize } from '../../util/memoize'
+-import { watchHeight } from '../../component-util/resize-observer'
++import { afterSize, watchHeight } from '../../component-util/resize-observer'
+ import { addDays, DateRange } from '@full-ui/headless-calendar'
+ import { DateProfile } from '../../DateProfileGenerator'
+ import { Hit } from '../../interactions/hit'
+@@ -12,6 +12,7 @@ import { EventRangeProps } from '../../component-util/event-rendering'
+ import { ViewOptionsRefined } from '../../options'
+ import { splitSegsByRow, splitInteractionByRow } from '../TableSeg'
+ import { DayGridRow } from './DayGridRow'
++import { InfiniteScroll } from '../InfiniteScroll'
+ import { computeColFromPosition, computeRowFromPosition, getCellEl, getRowEl } from './util'
+ import classNames from '../../styles.module.css'
+ import { MoreLinkTrigger } from '../../common/MoreLinkContainer'
+@@ -54,6 +55,15 @@ interface DayGridRowsState {
+   moreLinkHeight?: number
+ }
+ 
++// On paper, an infinite view is only its current month
++function isRowShown(cells: DayTableCell[], { dateProfile, forPrint }: DayGridRowsProps): boolean {
++  const { start, end } = dateProfile.currentRange
++
++  return !dateProfile.isInfinite || !forPrint || (
++    cells[0].date < end && cells[cells.length - 1].date >= start
++  )
++}
++
+ export class DayGridRows extends DateComponent<DayGridRowsProps, DayGridRowsState> {
+   state: DayGridRowsState = {}
+ 
+@@ -71,12 +81,16 @@ export class DayGridRows extends DateComponent<DayGridRowsProps, DayGridRowsStat
+ 
+   // internal
+   private _isUnmounting: boolean
++  private infiniteScroll?: InfiniteScroll
+   private rowHeightRefMap = new RefMap<string, number>((height, key) => {
+     // HACKy way of syncing RefMap results with prop
+     const { rowHeightRefMap } = this.props
+     if (rowHeightRefMap) {
+       rowHeightRefMap.handleValue(height, key)
+     }
++    if (this.infiniteScroll) {
++      afterSize(this.infiniteScroll.restore)
++    }
+   })
+ 
+   render() {
+@@ -86,7 +100,8 @@ export class DayGridRows extends DateComponent<DayGridRowsProps, DayGridRowsStat
+     let rowCount = cellRows.length
+ 
+     // Will cause rows to not be reused across months
+-    let firstCellKey = cellRows[0]?.[0]?.key || ''
++    // (unless they're scrolled through, and have to stay)
++    let firstCellKey = props.dateProfile.isInfinite ? '' : (cellRows[0]?.[0]?.key || '')
+ 
+     let fgEventSegsByRow = this.splitFgEventSegs(props.fgEventSegs, rowCount)
+     let bgEventSegsByRow = this.splitBgEventSegs(props.bgEventSegs, rowCount)
+@@ -124,7 +139,7 @@ export class DayGridRows extends DateComponent<DayGridRowsProps, DayGridRowsStat
+           style={tableMode ? undefined : { width: props.width }}
+           ref={this.handleRootEl}
+         >
+-          {cellRows.map((cells, row) => (
++          {cellRows.map((cells, row) => isRowShown(cells, props) && (
+             <DayGridRow
+               key={firstCellKey + ':' + cells[0].key}
+               role="row"
+@@ -208,10 +223,32 @@ export class DayGridRows extends DateComponent<DayGridRowsProps, DayGridRowsStat
+ 
+   componentDidMount(): void {
+     this._isUnmounting = false
++    this.updateInfiniteScroll()
++  }
++
++  componentDidUpdate(prevProps: DayGridRowsProps): void {
++    this.updateInfiniteScroll(prevProps)
+   }
+ 
+   componentWillUnmount(): void {
+     this._isUnmounting = true
++    this.infiniteScroll?.destroy()
++    this.infiniteScroll = undefined
++  }
++
++  private updateInfiniteScroll(prevProps?: DayGridRowsProps) {
++    const { props } = this
++
++    if (props.dateProfile.isInfinite && !props.forPrint) {
++      if (this.infiniteScroll) {
++        this.infiniteScroll.update(props, prevProps)
++      } else {
++        this.infiniteScroll = new InfiniteScroll(this.rootEl, props, this.context)
++      }
++    } else if (this.infiniteScroll) {
++      this.infiniteScroll.destroy()
++      this.infiniteScroll = undefined
++    }
+   }
+ 
+   // Hit System
+diff --git a/packages/preact/src/daygrid/index.ts b/packages/preact/src/daygrid/index.ts
+index 7e778c86df4b215292f3805d0c60b009ea82de17..6e7beb5564580e2d7519ab6938db17330085484e 100644
+--- a/packages/preact/src/daygrid/index.ts
++++ b/packages/preact/src/daygrid/index.ts
+@@ -23,6 +23,12 @@ export default {
+       duration: { months: 1 },
+       fixedWeekCount: true,
+     },
++    dayGridInfinite: {
++      type: 'dayGrid',
++      duration: { months: 1 },
++      infiniteScroll: true,
++      fixedWeekCount: true, // when there is nothing to scroll
++    },
+     dayGridYear: {
+       type: 'dayGrid',
+       duration: { years: 1 },
+diff --git a/packages/preact/src/options.ts b/packages/preact/src/options.ts
+index f00a5e859acb894a8c5d16ff058d8a5f2798e473..74c784aa7bfa94078ac1971583e28299a4f52386 100644
+--- a/packages/preact/src/options.ts
++++ b/packages/preact/src/options.ts
+@@ -1678,6 +1678,13 @@ export const BASE_OPTION_REFINERS = {
+    */
+   fixedWeekCount: Boolean,
+ 
++  /**
++   * In a one-month `dayGrid` view, whether scrolling continues into the months before and after. The
++   * title, and the dates that `datesSet` reports, follow the month that is scrolled to. Turned on in
++   * the `dayGridInfinite` view.
++   */
++  infiniteScroll: Boolean,
++
+   /**
+    * Limits which dates the user can navigate to and where events can be placed: an object with
+    * `start` and/or `end` dates, or a function that receives today's date and returns one. Dates
+diff --git a/packages/preact/src/reducers/CalendarDataManager.ts b/packages/preact/src/reducers/CalendarDataManager.ts
+index 13b7b0e5fb72e7c5f8a81b0868ad828784772798..f9cd4fe46a8fb93680e26c294916ec73d1b732b0 100644
+--- a/packages/preact/src/reducers/CalendarDataManager.ts
++++ b/packages/preact/src/reducers/CalendarDataManager.ts
+@@ -40,6 +40,7 @@ import { createEmptyEventStore } from '../structs/event-store'
+ import { CalendarContext } from '../CalendarContext'
+ import { CalendarDataManagerState, CalendarOptionsData, CalendarCurrentViewData, CalendarData } from './data-types'
+ import { buildTitleParts } from './title-formatting'
++import { getIsHeightAuto } from '../scrollgrid/util'
+ import { CalendarNowManager } from './CalendarNowManager'
+ import { NowTimerRunner } from '../NowTimerRunner'
+ import { warn } from '../util/warn'
+@@ -552,6 +553,7 @@ export class CalendarDataManager {
+       validRangeInput: refinedOptions.validRange,
+       visibleRangeInput: refinedOptions.visibleRange,
+       fixedWeekCount: refinedOptions.fixedWeekCount,
++      infiniteScroll: refinedOptions.infiniteScroll && !getIsHeightAuto(refinedOptions), // needs a scroller
+     })
+ 
+     let viewApi = this.buildViewApi(viewType, this.getCurrentData, optionsData.dateEnv)
+diff --git a/packages/vanilla-tests/src/visible-range/infinite-scroll.ts b/packages/vanilla-tests/src/visible-range/infinite-scroll.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c32ef3a6c355d513c2e55285fe622a250b16003
+--- /dev/null
++++ b/packages/vanilla-tests/src/visible-range/infinite-scroll.ts
+@@ -0,0 +1,143 @@
++import { describe, expect, it, vi } from 'vitest'
++import { initCalendar } from '../lib/calendar'
++import { queryParts } from '../lib/models/events'
++import { waitForSettle } from '../lib/settle'
++
++const TOLERANCE = 1.5
++
++function getRows(el: HTMLElement): HTMLElement[] {
++  return queryParts(el, 'dayRow') as HTMLElement[]
++}
++
++function getScroller(el: HTMLElement): HTMLElement {
++  return getRows(el)[0].parentElement!.parentElement!
++}
++
++// distance of each rendered day from the top of the scroller
++function getTops(el: HTMLElement): Record<string, number> {
++  const scrollerTop = getScroller(el).getBoundingClientRect().top
++  const tops: Record<string, number> = {}
++  for (const cellEl of getScroller(el).querySelectorAll<HTMLElement>('[data-date]')) {
++    tops[cellEl.dataset.date!] = cellEl.getBoundingClientRect().top - scrollerTop
++  }
++  return tops
++}
++
++async function scrollBy(el: HTMLElement, amount: number) {
++  const scrolled = new Promise((resolve) => {
++    getScroller(el).addEventListener('scroll', resolve, { once: true })
++  })
++  getScroller(el).scrollTop += amount
++  await scrolled
++  await waitForSettle()
++}
++
++describe('infiniteScroll', () => {
++  const options = { initialView: 'dayGridInfinite', initialDate: '2026-12-17', height: 700, timeZone: 'UTC' }
++
++  it.each([[1, '2029'], [-1, '2024']])('scrolls for years in direction %s without a jump', async (direction, year) => {
++    const calendar = initCalendar({
++      ...options,
++      events: [
++        { title: 'a', start: '2027-01-12' },
++        { title: 'b', start: '2027-01-12' },
++        { title: 'c', start: '2027-01-12', end: '2027-01-20' },
++      ],
++    })
++    await waitForSettle()
++    expect(calendar.view.title).toBe('December 2026')
++
++    let lastMonth = calendar.view.currentStart.valueOf()
++
++    for (let i = 0; i < 400 && !calendar.view.title.includes(year); i += 1) {
++      const before = getTops(calendar.el)
++      await scrollBy(calendar.el, 333 * direction)
++      const after = getTops(calendar.el)
++      const shared = Object.keys(after).filter((date) => date in before)
++
++      expect(shared.length).toBeGreaterThan(0)
++      for (const date of shared) {
++        expect(Math.abs(before[date] - after[date] - 333 * direction)).toBeLessThan(TOLERANCE)
++      }
++      expect(getRows(calendar.el).length).toBeLessThan(60)
++
++      const month = calendar.view.currentStart.valueOf()
++      expect((month - lastMonth) * direction).toBeGreaterThanOrEqual(0) // never back
++      lastMonth = month
++    }
++    expect(calendar.view.title).toContain(year)
++  })
++
++  it('puts the month at the top with next, prev, today and gotoDate', async () => {
++    const calendar = initCalendar({ ...options, now: '2026-12-17' })
++    const expectTop = async (title: string, date: string) => {
++      await waitForSettle()
++      expect(calendar.view.title).toBe(title)
++      expect(Math.abs(getTops(calendar.el)[date])).toBeLessThan(TOLERANCE)
++    }
++    await expectTop('December 2026', '2026-12-01')
++    await scrollBy(calendar.el, 100)
++    calendar.next()
++    await expectTop('January 2027', '2027-01-01')
++    calendar.prev()
++    await expectTop('December 2026', '2026-12-01')
++    calendar.gotoDate('2031-05-20')
++    await expectTop('May 2031', '2031-05-01')
++    calendar.today()
++    await expectTop('December 2026', '2026-12-01')
++  })
++
++  it('fetches once for a few months, and reports each month', async () => {
++    const events = vi.fn((_info, callback) => callback([]))
++    const titles: string[] = []
++    const datesSet = (info) => titles.push(info.view.title)
++    const calendar = initCalendar({ ...options, initialDate: '2026-09-10', events, datesSet })
++    await waitForSettle()
++
++    while (calendar.view.title !== 'December 2026') {
++      await scrollBy(calendar.el, 150)
++    }
++    expect(events).toHaveBeenCalledTimes(1)
++    expect(titles).toEqual([
++      'September 2026', 'October 2026', 'November 2026', 'December 2026',
++    ])
++  })
++
++  it('stops at the months of the validRange', async () => {
++    const calendar = initCalendar({ ...options, validRange: { start: '2026-11-10', end: '2027-02-10' } })
++    await waitForSettle()
++    await scrollBy(calendar.el, 9999)
++    expect(calendar.view.title).toBe('February 2027')
++    await scrollBy(calendar.el, -9999)
++    expect(calendar.view.title).toBe('November 2026')
++  })
++
++  it('has no greyed out days, and names each month', async () => {
++    const calendar = initCalendar({ ...options, dayCellClass: (info) => (info.isOther ? 'is-other' : '') })
++    await waitForSettle()
++    expect(calendar.el.querySelectorAll('.is-other')).toHaveLength(0)
++    expect(calendar.el.querySelector('[data-date="2027-02-01"]')!.textContent).toContain('February')
++  })
++
++  it('prints only the current month, and comes back to it', async () => {
++    const calendar = initCalendar(options)
++    await waitForSettle()
++    calendar.trigger('_beforeprint')
++    expect(getRows(calendar.el)).toHaveLength(5)
++    calendar.trigger('_afterprint')
++    await waitForSettle()
++    expect(Math.abs(getTops(calendar.el)['2026-12-01'])).toBeLessThan(TOLERANCE)
++  })
++
++  it('is a plain month with an automatic height', async () => {
++    const calendar = initCalendar({ ...options, height: 'auto' })
++    await waitForSettle()
++    expect(getRows(calendar.el)).toHaveLength(6)
++  })
++
++  it('leaves dayGridMonth alone', async () => {
++    const calendar = initCalendar({ ...options, initialView: 'dayGridMonth' })
++    await waitForSettle()
++    expect(getRows(calendar.el)).toHaveLength(6)
++  })
++})

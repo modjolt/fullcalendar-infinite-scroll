@@ -70,7 +70,7 @@ There is one new view, `dayGridInfinite`. The month you scroll to becomes the cu
 - It is for months. Weeks and the time grid do not scroll on.
 - For printing, switch to `dayGridMonth`.
 - The Angular component and the premium packages are not part of it. They are not in FullCalendar's public source.
-- FullCalendar's small command for copying a theme into your project (`npx fullcalendar-react`) is not in these packages, for the same reason.
+- FullCalendar's small command for copying a theme into your project (`npx fullcalendar-react`) is not in these packages, because it needs the premium ones to build.
 
 **Tests.** FullCalendar's own tests pass with the mod, and there are 8 new ones. In Chromium, Firefox and WebKit, the engine of Safari, a script turns the wheel through a year and back and looks at every frame, for each of the three packages: no row jumps. I have not tried it with a finger on a phone.
 

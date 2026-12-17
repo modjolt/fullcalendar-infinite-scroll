@@ -7,6 +7,13 @@
 
 ![A month calendar scrolls from December 2026 to April 2027 while the title follows, then an event is dragged from December to January](images/calendar.gif)
 
+| You use | Install |
+|---|---|
+| `@fullcalendar/react` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-react.tgz` |
+| `@fullcalendar/vue3` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-vue3.tgz` |
+| `@fullcalendar/angular` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz`, next to the Angular package you have |
+| `fullcalendar` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz` |
+
 A month calendar that scrolls on without an end, in both directions. The title follows, and you can drag an event straight into the next month. For [FullCalendar](https://github.com/fullcalendar/fullcalendar) **7.2.0**, in React, Vue, Angular and plain JavaScript.
 
 [134 people asked for this](https://github.com/fullcalendar/fullcalendar/issues/2276), and the request has been open since 2013 (counted on 2026-12-17).
@@ -23,16 +30,9 @@ npm install https://github.com/modjolt/fullcalendar-infinite-scroll/releases/dow
 <FullCalendar plugins={[dayGridPlugin, themePlugin]} initialView="dayGridInfinite" height={700} />
 ```
 
-| You use | Install |
-|---|---|
-| `@fullcalendar/react` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-react.tgz` |
-| `@fullcalendar/vue3` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-vue3.tgz` |
-| `@fullcalendar/angular` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz`, next to the Angular package you have |
-| `fullcalendar` | `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz` |
-
 Your imports stay as they are. Without npm, take `all/global.js`, `skeleton.css` and a theme out of `fullcalendar.tgz`.
 
-**Asked for in** [fullcalendar #2276](https://github.com/fullcalendar/fullcalendar/issues/2276).
+**Asked for in** [fullcalendar #2276](https://github.com/fullcalendar/fullcalendar/issues/2276) ([our answer](https://github.com/fullcalendar/fullcalendar/issues/2276#issuecomment-7822684569)).
 
 ## Install
 

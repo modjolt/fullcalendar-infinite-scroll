@@ -3,7 +3,7 @@
 <!-- modjolt:generated start -->
 <img src="images/modjolt-mark.png" alt="ModJolt" width="160">
 
-**Official ModJolt mod.** Not endorsed by FullCalendar.
+**Official [ModJolt](https://github.com/modjolt/modjolt) mod.** ModJolt: you describe the feature you want in an app, Claude Code builds it, and ModJolt keeps it working when the app updates. Not endorsed by FullCalendar.
 
 ![A month calendar scrolls from December 2026 to April 2027 while the title follows, then an event is dragged from December to January](images/calendar.gif)
 

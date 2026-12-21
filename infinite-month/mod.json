@@ -1,40 +1,45 @@
 {
   "apexMod": 2,
   "minEngine": "0.1.0",
-  "madeWith": "0.4.0-rc.6",
+  "madeWith": "0.4.0-rc.7",
   "id": "infinite-month",
   "title": "A month view that scrolls on forever in both directions, with the title…",
+  "author": "ModJolt",
   "app": "fullcalendar/fullcalendar",
   "upstream": "https://github.com/fullcalendar/fullcalendar",
   "base": {
-    "ref": "v7.2.0",
+    "ref": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
     "sha": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922"
   },
   "requires": [],
   "checks": [
     {
+      "name": "narrow-month-label",
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" narrow"
+    },
+    {
       "name": "scrolls-without-jumps",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" scroll"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" scroll"
     },
     {
       "name": "title-follows",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" title"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" title"
     },
     {
       "name": "drag-across-months",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" drag"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" drag"
     },
     {
       "name": "limits",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" limits"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" limits"
     },
     {
       "name": "month-view-unchanged",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" stock"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" stock"
     },
     {
       "name": "momentum-kept",
-      "run": "node \"$APEX_CHECKS/infinite.mjs\" momentum"
+      "run": "node \"$MODJOLT_CHECKS/infinite.mjs\" momentum"
     }
   ],
   "files": [
@@ -51,21 +56,13 @@
     "packages/preact/src/reducers/CalendarDataManager.ts",
     "packages/vanilla-tests/src/visible-range/infinite-scroll.ts"
   ],
-  "checkChanges": [
-    {
-      "at": "2026-12-17T21:47:22.501Z",
-      "reason": "one more mode in the same file, for the new momentum-kept check; the other modes are unchanged",
-      "files": [
-        "checks/infinite.mjs changed"
-      ]
-    }
-  ],
   "guards": [
     "month-view-unchanged"
   ],
   "evidence": {
     "state": "verified",
     "proven": [
+      "narrow-month-label",
       "scrolls-without-jumps",
       "title-follows",
       "drag-across-months",
@@ -76,20 +73,20 @@
       "month-view-unchanged"
     ],
     "on": {
-      "version": "v7.2.0",
+      "version": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
       "commit": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
       "os": "darwin-arm64",
       "osVersion": "27.3",
-      "node": "22.22.1",
-      "date": "2026-12-17"
+      "node": "24.22.3",
+      "date": "2026-12-21"
     },
     "record": {
       "status": "verified",
       "state": "verified",
-      "ref": "v7.2.0",
+      "ref": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
       "commit": "d61a2e1ce2cf227856ce9b1a37a4b1b60213d922",
-      "content": "b6eba5c2ad57e96ca698e9d2d4d67b2732ceb4760e827d62ded170ac21c32451",
-      "refKind": "tag",
+      "content": "583734c331205559d2154b9e82f0ee2437789abca2714e2f694d856c14e377c2",
+      "refKind": "branch",
       "env": {
         "os": "darwin",
         "arch": "arm64",
@@ -97,6 +94,11 @@
         "osVersion": "27.3"
       },
       "checks": [
+        {
+          "name": "narrow-month-label",
+          "role": "proof",
+          "result": "pass"
+        },
         {
           "name": "scrolls-without-jumps",
           "role": "proof",
@@ -128,7 +130,7 @@
           "result": "pass"
         }
       ],
-      "date": "2026-12-17",
+      "date": "2026-12-21",
       "exact": true
     }
   },
@@ -140,9 +142,9 @@
     ],
     "build": "for p in headless-calendar core-types preact vanilla; do (cd packages/$p && node ../../scripts/bin/standard-scripts.ts pkg:json && ../../scripts/node_modules/.bin/tsc -b && node ../../scripts/bin/standard-scripts.ts pkg:bundle) || exit 1; done; mkdir -p \"$MODJOLT_BUILD/fc/classic\" && cp packages/vanilla/dist/all/global.js packages/vanilla/dist/skeleton.css \"$MODJOLT_BUILD/fc/\" && cp packages/vanilla/dist/themes/classic/global.js packages/vanilla/dist/themes/classic/theme.css packages/vanilla/dist/themes/classic/palette.css \"$MODJOLT_BUILD/fc/classic/\""
   },
-  "hash": "b6eba5c2ad57e96ca698e9d2d4d67b2732ceb4760e827d62ded170ac21c32451",
+  "hash": "583734c331205559d2154b9e82f0ee2437789abca2714e2f694d856c14e377c2",
   "listing": {
-    "description": "A month view that scrolls on forever in both directions, with the title…, for fullcalendar/fullcalendar v7.2.0. Community mod. Not reviewed by ModJolt. Runs on macOS. Linux not recorded.",
+    "description": "A month view that scrolls on forever in both directions, with the title…, for fullcalendar/fullcalendar at commit d61a2e1ce2cf. Community mod by ModJolt. Not reviewed by ModJolt. Runs on macOS. Linux not recorded.",
     "topics": [
       "vibe-modding",
       "modjolt-mod",

@@ -40,7 +40,7 @@ jobs:
           mkdir -p built/fc/classic
           cp $V/all/global.js $V/skeleton.css built/fc/
           cp $V/themes/classic/global.js $V/themes/classic/*.css built/fc/classic/
-          for m in scroll momentum title drag limits stock; do echo "$m"; node mod/infinite-month/checks/infinite.mjs $m; done
+          for m in scroll momentum title drag limits stock narrow; do echo "$m"; node mod/infinite-month/checks/infinite.mjs $m; done
       - name: Pack
         run: |
           node mod/build/pack.mjs app dist

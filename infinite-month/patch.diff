@@ -357,10 +357,18 @@ index 80dd20f9a5ed2f298a2114322f9bb6fb23860632..e9a976a9ad2c3555378642e2cea0e591
  
  export function buildDayTableRenderRange(props: {
 diff --git a/packages/preact/src/daygrid/components/DayGridCell.tsx b/packages/preact/src/daygrid/components/DayGridCell.tsx
-index 898a624428e9bb22be4cc36c9b6d9bb6054d7785..82f552c02ab3a957c9aba9e7e697000d410b7ca3 100644
+index 898a624428e9bb22be4cc36c9b6d9bb6054d7785..b0dc52dde5d0075adf58ef0784300e09cda0e653 100644
 --- a/packages/preact/src/daygrid/components/DayGridCell.tsx
 +++ b/packages/preact/src/daygrid/components/DayGridCell.tsx
-@@ -84,7 +84,9 @@ export class DayGridCell extends DateComponent<DayGridCellProps> {
+@@ -15,6 +15,7 @@ import { buildDateStr, buildNavLinkAttrs } from '../../common/nav-link'
+ import { memoize, memoizeObjArg } from '../../util/memoize'
+ import { ContentContainer, generateClassName } from '../../content-inject/ContentContainer'
+ import { findDayNumberText, findMonthText, findWeekdayText } from '../../util/date-format'
++import { createFormatter } from '../../datelib/formatting'
+ import classNames from '../../styles.module.css'
+ import {
+   type Ref,
+@@ -84,7 +85,9 @@ export class DayGridCell extends DateComponent<DayGridCellProps> {
  
      // TODO: memoize this
      const isMonthStart = props.showDayNumber &&
@@ -371,6 +379,26 @@ index 898a624428e9bb22be4cc36c9b6d9bb6054d7785..82f552c02ab3a957c9aba9e7e697000d
  
      const dateMeta = this.getDateMeta(
        props.date,
+@@ -120,7 +123,9 @@ export class DayGridCell extends DateComponent<DayGridCellProps> {
+       renderProps: props.renderProps,
+       viewApi: context.viewApi,
+       dateEnv: context.dateEnv,
+-      monthStartFormat: options.monthStartFormat,
++      monthStartFormat: (props.dateProfile.isInfinite && props.isNarrow)
++        ? NARROW_MONTH_START_FORMAT // every 1st is labelled, and a long month name does not fit a narrow cell
++        : options.monthStartFormat,
+       dayCellFormat: options.dayCellFormat,
+       businessHours: Boolean(options.businessHours),
+     })
+@@ -352,6 +357,8 @@ function shouldDisplayMonthStart(date: DateMarker, currentRange: DateRange, date
+     )
+ }
+ 
++const NARROW_MONTH_START_FORMAT = createFormatter({ month: 'short', day: 'numeric' })
++
+ interface DayCellRenderPropsInput {
+   date: DateMarker // generic
+   isMajor: boolean
 diff --git a/packages/preact/src/daygrid/components/DayGridLayout.tsx b/packages/preact/src/daygrid/components/DayGridLayout.tsx
 index 737be9932734492ec93cd4acea468cf2de5cc33d..1cec0410bf699c3c979bde61b33983e73eaa709b 100644
 --- a/packages/preact/src/daygrid/components/DayGridLayout.tsx

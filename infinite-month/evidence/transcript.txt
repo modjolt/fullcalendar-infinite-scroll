@@ -1,0 +1,30 @@
+$ modjolt check infinite-month
+  ✓ narrow-month-label  4.2s
+  ✓ scrolls-without-jumps  7.5s
+  ✓ title-follows  3.2s
+  ✓ drag-across-months  2.7s
+  ✓ limits  3.8s
+  ✓ month-view-unchanged  2.2s
+  ✓ momentum-kept  7.0s
+✓ 7 green, 0 not  (ModJolt 0.4.0-rc.7, darwin-arm64, 2026-12-21)
+
+--- narrow-month-label: node "$MODJOLT_CHECKS/infinite.mjs" narrow
+ok
+
+--- scrolls-without-jumps: node "$MODJOLT_CHECKS/infinite.mjs" scroll
+ok
+
+--- title-follows: node "$MODJOLT_CHECKS/infinite.mjs" title
+ok
+
+--- drag-across-months: node "$MODJOLT_CHECKS/infinite.mjs" drag
+ok
+
+--- limits: node "$MODJOLT_CHECKS/infinite.mjs" limits
+ok
+
+--- month-view-unchanged: node "$MODJOLT_CHECKS/infinite.mjs" stock
+ok
+
+--- momentum-kept: node "$MODJOLT_CHECKS/infinite.mjs" momentum
+ok

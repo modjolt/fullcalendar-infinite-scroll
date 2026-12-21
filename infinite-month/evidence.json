@@ -1,0 +1,17 @@
+{
+  "note": "Selected by the author for this page. A selection is not an approval: publishing needs the person's own approval of the exact plan, in their own terminal.",
+  "approved": [
+    {
+      "file": "evidence/transcript.txt",
+      "alt": "Terminal transcript: the checks of infinite-month passing",
+      "kind": "transcript",
+      "approved": true,
+      "size": 776,
+      "sha256": "d4767fac9f4231dd2833fd730f00ea883621a27e30a08cb9234512b44b2a11a8",
+      "record": {
+        "content": "583734c331205559d2154b9e82f0ee2437789abca2714e2f694d856c14e377c2",
+        "date": "2026-12-21"
+      }
+    }
+  ]
+}

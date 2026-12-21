@@ -6,6 +6,7 @@
 //   node infinite.mjs title     the title and the buttons follow the month                   (proof)
 //   node infinite.mjs drag      an event goes from December to January by dragging           (proof)
 //   node infinite.mjs limits    validRange ends the scrolling; the print version has only the month   (proof)
+//   node infinite.mjs narrow    on a phone-width screen each month's label stays inside its day cell  (proof)
 //
 // Needs FullCalendar built into $APEX_BUILD/fc (the build command does that) and Google
 // Chrome or Chromium (set CHROME to its path if it is somewhere unusual).
@@ -16,8 +17,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const mode = process.argv[2];
-if (!["stock", "scroll", "momentum", "title", "drag", "limits"].includes(mode)) {
-  console.error("usage: node infinite.mjs stock|scroll|momentum|title|drag|limits");
+if (!["stock", "scroll", "momentum", "title", "drag", "limits", "narrow"].includes(mode)) {
+  console.error("usage: node infinite.mjs stock|scroll|momentum|title|drag|limits|narrow");
   process.exit(2);
 }
 const ROOT = path.join(process.env.APEX_BUILD || "", "fc");
@@ -288,6 +289,31 @@ if (mode === "limits") {
   await expect("rows on paper", await evaluate("rows().length"), 5);
   await evaluate(`cal.trigger("_afterprint")`);
   await atTop("after printing", "December 2026", "2026-12-01");
+}
+
+if (mode === "narrow") {
+  // the text of each month label (the 1st of a month), measured as drawn, against its day cell
+  const labels = () => evaluate(`[...document.querySelectorAll('#c [role=row] [data-date$="-01"]')].map((cell) => {
+    const w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    let t; while ((t = w.nextNode()) && (!/[A-Za-z]/.test(t.textContent) || t.parentElement.getBoundingClientRect().width <= 1)) {} // skips the screen-reader-only date
+    if (!t) return { date: cell.dataset.date, text: null };
+    const r = document.createRange(); r.selectNodeContents(t);
+    const tr = r.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+    return { date: cell.dataset.date, text: t.textContent, spill: Math.round(Math.max(tr.right - cr.right, cr.left - tr.left)) };
+  })`);
+  for (const width of [375, 320]) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height: 740, deviceScaleFactor: 1, mobile: false });
+    await show({ initialDate: "2026-09-10", now: "2026-09-10" }); // September is the longest month name
+    const narrow = await labels();
+    if (!narrow.length) fail("no month labels found");
+    const bad = narrow.filter((l) => l.text === null || l.spill > 0);
+    if (bad.length) fail(`labels outside their day cell at ${width}px: ${JSON.stringify(bad)}`);
+  }
+  await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+  await show({ initialDate: "2026-09-10", now: "2026-09-10" });
+  const wide = await labels();
+  if (!wide.some((l) => /^(September|October) 1$/.test(l.text))) fail(`wide screen should keep the full month name: ${JSON.stringify(wide)}`);
+  if (wide.some((l) => l.spill > 0)) fail(`labels outside their day cell at 1000px: ${JSON.stringify(wide)}`);
 }
 
 console.log("ok");

@@ -94,7 +94,7 @@ Checked with Node.js 22. pnpm. The downloads at the top need neither pnpm nor Mo
 
 ## Licence
 
-Independent mod, not endorsed by FullCalendar; the code change follows FullCalendar's MIT licence ([UPSTREAM-LICENSE](infinite-month/UPSTREAM-LICENSE)); this repository's own files (checks, docs) are MIT ([LICENSE](LICENSE)).
+Independent mod, not endorsed by FullCalendar; the code change follows FullCalendar's MIT licence ([UPSTREAM-LICENSE](infinite-month/UPSTREAM-LICENSE.md)); this repository's own files (checks, docs) are MIT ([LICENSE](LICENSE)).
 
 Made with [ModJolt](https://github.com/modjolt/modjolt). Make the feature. Keep the change. Share the feature, not the fork.
 <!-- modjolt:generated end -->

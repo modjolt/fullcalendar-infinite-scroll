@@ -50,7 +50,7 @@ Your imports stay as they are. Without npm, take `all/global.js`, `skeleton.css`
 Give me fullcalendar/fullcalendar with this exact mod: https://github.com/modjolt/fullcalendar-infinite-scroll/tree/194b9581e18169b40ba7242c1e67736a64eed39c/infinite-month and nothing else. Use ModJolt from its Claude Code plugin; if ModJolt is not installed, stop and ask me to run /plugin install modjolt --marketplace modjolt/modjolt first. Use a fresh copy of the FullCalendar version the mod names. Before the import, set the copy up with the install and build commands from "setup" in the mod's mod.json (modjolt config install, modjolt config build): FullCalendar's own install command does not work on its public source. Show me what the mod changes and stop for my own approval before any third-party code runs. Then open the working app.
 ```
 
-Nothing from the mod runs until you approve it in your own terminal. The link is pinned to commit `ef1ce7555902ef77849311e886cb2c29366bcf3e`.
+Nothing from the mod runs until you approve it in your own terminal. The link is pinned to commit `194b9581e18169b40ba7242c1e67736a64eed39c`.
 
 ## What it does and does not do
 

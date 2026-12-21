@@ -11,12 +11,12 @@ A month calendar that scrolls on without an end, in both directions. The title f
 
 [134 people asked for this](https://github.com/fullcalendar/fullcalendar/issues/2276), and the request has been open since 2013 (counted on 2026-12-17).
 
-**Try it.** Download [calendar.html](https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/calendar.html), open it and scroll. It is one file with everything inside.
+**Try it.** Download [calendar.html](https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/calendar.html), open it and scroll. It is one file with everything inside.
 
 **Use it.** Install the package in place of the one you have, and choose the view:
 
 ```bash
-npm install https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-react.tgz
+npm install https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/fullcalendar-react.tgz
 ```
 
 ```jsx
@@ -25,10 +25,10 @@ npm install https://github.com/modjolt/fullcalendar-infinite-scroll/releases/dow
 
 What to install, by the package you use now:
 
-- `@fullcalendar/react`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-react.tgz`
-- `@fullcalendar/vue3`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar-vue3.tgz`
-- `@fullcalendar/angular`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz`, next to the Angular package you have
-- `fullcalendar`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v1/fullcalendar.tgz`
+- `@fullcalendar/react`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/fullcalendar-react.tgz`
+- `@fullcalendar/vue3`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/fullcalendar-vue3.tgz`
+- `@fullcalendar/angular`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/fullcalendar.tgz`, next to the Angular package you have
+- `fullcalendar`: `https://github.com/modjolt/fullcalendar-infinite-scroll/releases/download/v2/fullcalendar.tgz`
 
 Your imports stay as they are. Without npm, take `all/global.js`, `skeleton.css` and a theme out of `fullcalendar.tgz`.
 
